@@ -1,0 +1,1656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KIRO DEV</title>
+<style>
+  /* ── Global tokens ── */
+  :root{
+    --bg:#050818;--surface:rgba(255,255,255,.06);--ink:#e8edf5;--muted:#93a1b6;--line:rgba(255,255,255,.1);
+    --accent:#4ade6e;--accent-ink:#0a1f10;--ok:#4cc38a;--warn:#e0a84a;--bad:#ff7a6b;
+  }
+  @media(prefers-color-scheme:dark){:root{
+    --bg:#050818;--surface:rgba(255,255,255,.06);--ink:#e8edf5;--muted:#93a1b6;--line:rgba(255,255,255,.1);
+    --accent:#4ade6e;--accent-ink:#0a1f10;--ok:#4cc38a;--warn:#e0a84a;--bad:#ff7a6b;
+  }}
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    color:var(--ink);
+    font:15px/1.5 "Segoe UI",system-ui,sans-serif;
+    background-color:#0a0a0a;
+    background-image:url('https://images.unsplash.com/photo-1541675154750-0444c7d51e8e?fm=jpg&q=90&w=1920&auto=format&fit=crop');
+    background-size:cover;
+    background-position:center;
+    background-attachment:fixed;
+    background-repeat:no-repeat;
+  }
+  /* Dark overlay over the whole page so UI stays readable */
+  body::before{
+    content:'';
+    position:fixed;inset:0;
+    background:rgba(0,0,0,0.65);
+    z-index:0;
+    pointer-events:none;
+  }
+  .app,.login-screen,#toast{position:relative;z-index:1;}
+  .hidden{display:none!important}
+  button,input,select,textarea{font:inherit;color:inherit}
+  input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+  textarea{resize:vertical;min-height:80px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button{padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  button.danger{color:var(--bad);border-color:var(--bad)}
+  button:disabled{opacity:.5;cursor:default}
+  h1,h2,h3{margin:0 0 10px;line-height:1.25}
+  h1{font-size:22px} h2{font-size:18px} h3{font-size:15px;color:var(--muted);font-weight:600}
+
+  /* ── App shell ── */
+  .app{display:grid;grid-template-columns:300px 1fr;min-height:100vh;position:relative;}
+  .app > main{min-height:100vh;}
+  /* app-moon no longer needed, remove it silently */
+  .app-moon{display:none;}
+  aside{background:rgba(5,4,15,.55);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-right:1px solid rgba(255,255,255,.10);padding:20px;display:flex;flex-direction:column;gap:18px}
+  main{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:32px 24px;
+    width:100%;
+    box-sizing:border-box;
+    background:transparent;
+  }
+  #empty{
+    margin:auto;
+    text-align:center;
+  }
+  #guildView{
+    width:100%;
+    max-width:860px;
+  }
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row>input,.row>select,.row>.cselect{flex:1;min-width:140px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+  .online .dot{background:var(--ok)} .connecting .dot,.reconnecting .dot{background:var(--warn)}
+  .err{color:var(--bad);font-size:13px;word-break:break-word}
+  .servers{display:flex;flex-direction:column;gap:6px}
+  .servers button{text-align:left;display:flex;justify-content:space-between;gap:8px}
+  .servers button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0 0;overflow-x:auto;}
+  .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;white-space:nowrap;padding:10px 16px;color:var(--muted);font-size:14px;}
+  .tabs button[aria-selected=true]{border-bottom-color:var(--accent);font-weight:600;color:var(--ink);}
+  #tabBody{
+    background:rgba(5,4,15,.45);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.07);
+    border-top:none;
+    border-radius:0 0 12px 12px;
+    padding:20px;
+  }
+  #tabBody>*+*{margin-top:12px}
+  .panel>*+*{margin-top:12px}
+  .list{border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .list .item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 12px}
+  .list .item+.item{border-top:1px solid var(--line)}
+  /* ── Embed preview ── */
+  .embed-preview{
+    border-left:4px solid #5865f2;
+    background:var(--surface);
+    border-radius:4px;
+    padding:12px 14px;
+    margin-top:6px;
+    min-height:60px;
+  }
+  .ep-title{font-weight:700;font-size:14px;margin-bottom:4px;color:var(--ink)}
+  .ep-desc{font-size:13px;color:var(--muted);white-space:pre-wrap;word-break:break-word}
+  .ep-footer{font-size:11px;color:var(--muted);margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+  .ep-img{max-width:100%;border-radius:4px;margin-top:8px}
+  .ep-thumb{width:60px;height:60px;object-fit:cover;border-radius:4px;float:right;margin:0 0 4px 8px}
+
+  /* ── Feature tab panels ── */
+  .panel label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+  /* ── Token section ── */
+  .token-status-card{
+    display:flex;align-items:center;gap:10px;
+    background:color-mix(in srgb,var(--accent) 10%,var(--surface));
+    border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));
+    border-radius:10px;
+    padding:10px 12px;
+  }
+  .token-lock{font-size:20px;line-height:1}
+  .btn-action{
+    flex:1;padding:8px;border-radius:8px;font-weight:600;font-size:13px;
+    border:1px solid var(--line);background:var(--surface);cursor:pointer;
+    transition:background .15s,border-color .15s;
+  }
+  .btn-action:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:var(--accent)}
+  .btn-action:disabled{opacity:.4;cursor:default}
+  .btn-replace{
+    padding:9px;border-radius:8px;font-weight:600;font-size:13px;
+    border:1.5px solid var(--accent);background:transparent;
+    color:var(--accent);cursor:pointer;transition:background .15s;
+  }
+  .btn-replace:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .btn-danger{
+    padding:9px;border-radius:8px;font-weight:600;font-size:13px;
+    border:1.5px solid var(--bad);background:transparent;
+    color:var(--bad);cursor:pointer;transition:background .15s;
+  }
+  .btn-danger:hover{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+  /* ── Toggle switch ── */
+  .toggle-row{display:flex;align-items:center;gap:12px;cursor:pointer;user-select:none;}
+  .toggle-switch{position:relative;width:44px;height:24px;flex-shrink:0;}
+  .toggle-switch input{opacity:0;width:0;height:0;position:absolute;}
+  .toggle-track{
+    position:absolute;inset:0;border-radius:24px;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15);
+    transition:background .2s,border-color .2s;
+  }
+  .toggle-switch input:checked ~ .toggle-track{
+    background:var(--accent);border-color:var(--accent);
+  }
+  .toggle-thumb{
+    position:absolute;top:3px;left:3px;
+    width:16px;height:16px;border-radius:50%;
+    background:#fff;
+    box-shadow:0 1px 4px rgba(0,0,0,.4);
+    transition:transform .2s;
+  }
+  .toggle-switch input:checked ~ .toggle-track .toggle-thumb{transform:translateX(20px);}
+  .toggle-label{font-size:13px;color:var(--muted);}
+
+  /* ── Link button rows ── */
+  .link-btn-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  .link-btn-row input:first-child{flex:1;min-width:100px;}
+  .link-btn-row input:last-of-type{flex:2;min-width:160px;}
+
+  /* ── Custom dark dropdown ── */
+  .cselect{position:relative;width:100%;}
+  .cselect-trigger{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    width:100%;padding:9px 11px;
+    border:1px solid var(--line);border-radius:8px;
+    background:var(--surface);color:var(--ink);
+    cursor:pointer;user-select:none;font:inherit;font-size:15px;
+    transition:border-color .15s;
+  }
+  .cselect-trigger:hover,.cselect.open .cselect-trigger{border-color:var(--accent);}
+  .cselect-trigger .cselect-arrow{
+    width:16px;height:16px;flex-shrink:0;opacity:.6;
+    transition:transform .2s;
+  }
+  .cselect.open .cselect-arrow{transform:rotate(180deg);}
+  .cselect-dropdown{
+    position:absolute;left:0;right:0;top:calc(100% + 4px);
+    background:#131929;
+    border:1px solid var(--line);border-radius:10px;
+    box-shadow:0 8px 32px rgba(0,0,0,.55);
+    max-height:260px;overflow-y:auto;
+    z-index:9999;
+    display:none;
+    scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent;
+  }
+  .cselect.open .cselect-dropdown{display:block;}
+  .cselect-option{
+    padding:9px 13px;font-size:14px;color:var(--ink);
+    cursor:pointer;transition:background .12s;
+  }
+  .cselect-option:first-child{border-radius:9px 9px 0 0;}
+  .cselect-option:last-child{border-radius:0 0 9px 9px;}
+  .cselect-option:hover{background:rgba(74,222,110,.15);}
+  .cselect-option.selected{background:rgba(74,222,110,.25);font-weight:600;}
+  .cselect-option.placeholder{color:var(--muted);font-style:italic;}
+
+  .token-wrap{position:relative;margin-bottom:8px;}
+  .token-wrap input{width:100%;padding-right:40px;}
+  .token-eye{
+    position:absolute;right:10px;top:50%;transform:translateY(-50%);
+    background:none;border:none;padding:4px;cursor:pointer;
+    color:var(--muted);font-size:16px;line-height:1;
+    transition:color .15s;
+  }
+  .token-eye:hover{color:var(--ink);}
+  @media(max-width:760px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}}
+
+  /* ══════════════════════════════════════════
+     SPACE LOGIN SCREEN
+  ══════════════════════════════════════════ */
+  .login-screen{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    overflow:hidden;
+    position:relative;
+  }
+
+  /* — Big blue planet bottom-left — */
+  .login-screen::after{display:none;}
+
+  /* — Dense starfield — */
+  .login-screen::before{display:none;}
+
+  /* ── Centered glass card ── */
+  .login{
+    position:relative;
+    z-index:2;
+    width:min(440px,calc(100% - 32px));
+    display:flex;
+    flex-direction:column;
+    padding:44px 44px 36px;
+    background:rgba(255,255,255,.045);
+    backdrop-filter:blur(22px);
+    -webkit-backdrop-filter:blur(22px);
+    border:1px solid rgba(255,255,255,.12);
+    border-radius:24px;
+    box-shadow:
+      0 8px 60px rgba(0,0,0,.55),
+      0 0 0 1px rgba(255,255,255,.06) inset,
+      0 1px 0 rgba(255,255,255,.18) inset;
+    animation:cardIn .55s cubic-bezier(.22,1,.36,1) both;
+  }
+  @keyframes cardIn{
+    from{opacity:0;translate:0 28px;scale:.97}
+    to  {opacity:1;translate:0 0;scale:1}
+  }
+
+  /* Title */
+  .login-title{
+    color:#fff;
+    font-size:30px;
+    font-weight:800;
+    letter-spacing:2px;
+    text-align:center;
+    margin:0 0 6px;
+    text-shadow:0 0 40px rgba(56,182,255,.6);
+  }
+  .login-subtitle{
+    text-align:center;
+    color:rgba(255,255,255,.38);
+    font-size:13px;
+    margin:0 0 28px;
+    letter-spacing:.3px;
+  }
+
+  /* Tabs — pill switcher */
+  .login .tabs{
+    display:flex;
+    border:none;
+    background:rgba(0,0,0,.3);
+    border-radius:50px;
+    padding:4px;
+    margin:0 0 26px;
+    gap:0;
+  }
+  .login .tabs button{
+    flex:1;
+    border:none;
+    border-bottom:none;
+    border-radius:50px;
+    background:transparent;
+    color:rgba(255,255,255,.45);
+    font-weight:600;
+    font-size:13px;
+    padding:8px 0;
+    letter-spacing:.4px;
+    transition:background .22s,color .22s,box-shadow .22s;
+  }
+  .login .tabs button[aria-selected=true]{
+    background:linear-gradient(135deg,#38b6ff,#1a7fcf);
+    color:#fff;
+    box-shadow:0 2px 16px rgba(56,182,255,.5);
+  }
+
+  /* Input wrappers */
+  .login .input-wrap{
+    position:relative;
+    display:block;
+    margin-bottom:14px;
+  }
+  .login .input-wrap svg{
+    position:absolute;
+    left:16px;top:50%;transform:translateY(-50%);
+    width:17px;height:17px;
+    color:rgba(56,182,255,.7);
+    pointer-events:none;
+    transition:color .2s;
+  }
+  .login .input-wrap:focus-within svg{color:rgba(56,182,255,.95)}
+  .login .input-wrap input{
+    width:100%;
+    background:rgba(255,255,255,.07);
+    border:1.5px solid rgba(255,255,255,.12);
+    border-radius:14px;
+    color:#fff;
+    padding:14px 16px 14px 46px;
+    font-size:14px;
+    transition:border-color .2s,background .2s,box-shadow .2s;
+  }
+  .login .input-wrap input::placeholder{color:rgba(255,255,255,.35)}
+  .login .input-wrap input:focus{
+    outline:none;
+    border-color:rgba(56,182,255,.7);
+    background:rgba(255,255,255,.1);
+    box-shadow:0 0 0 3px rgba(56,182,255,.18);
+  }
+
+  /* Hint / error */
+  #authHint{color:rgba(255,255,255,.4);font-size:12px;margin:0 0 10px;line-height:1.5}
+  .err{color:#ff8fa3;font-size:13px;margin:0 0 8px;min-height:18px}
+
+  /* Primary CTA button */
+  .login button.primary{
+    width:100%;
+    padding:15px;
+    border-radius:50px;
+    border:none;
+    background:linear-gradient(135deg,#38b6ff 0%,#1a7fcf 100%);
+    color:#fff;
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    cursor:pointer;
+    position:relative;
+    overflow:hidden;
+    transition:transform .18s,box-shadow .18s;
+    box-shadow:0 4px 28px rgba(56,182,255,.5),0 1px 0 rgba(255,255,255,.18) inset;
+    margin-top:4px;
+  }
+  .login button.primary::before{
+    content:'';
+    position:absolute;inset:0;
+    background:linear-gradient(135deg,rgba(255,255,255,.18),transparent 60%);
+    pointer-events:none;
+  }
+  .login button.primary:hover{
+    transform:translateY(-2px);
+    box-shadow:0 8px 36px rgba(56,182,255,.65),0 1px 0 rgba(255,255,255,.2) inset;
+  }
+  .login button.primary:active{transform:translateY(0);box-shadow:0 2px 14px rgba(56,182,255,.4)}
+
+  /* Divider */
+  .login-divider{
+    display:flex;align-items:center;gap:12px;
+    margin:22px 0 16px;
+    color:rgba(255,255,255,.28);
+    font-size:12px;letter-spacing:.5px;
+  }
+  .login-divider::before,.login-divider::after{
+    content:'';flex:1;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);
+  }
+
+  /* Footer link */
+  .login-footer{
+    margin-top:20px;text-align:center;
+    color:rgba(255,255,255,.38);font-size:13px;
+  }
+  .login-footer a{
+    color:#38b6ff;cursor:pointer;text-decoration:none;font-weight:700;
+    transition:color .15s,text-shadow .15s;
+  }
+  .login-footer a:hover{color:#7dd4ff;text-shadow:0 0 12px rgba(56,182,255,.6)}
+
+  @media(max-width:500px){
+    .login{padding:32px 24px 28px}
+    .login-title{font-size:24px}
+  }
+</style>
+</head>
+<body>
+
+<!-- (video background removed) -->
+
+<!-- ══ SPACE LOGIN SCREEN ══ -->
+<div id="loginScreen" class="login-screen hidden" aria-label="Login screen">
+
+  <!-- centered glass card -->
+  <section id="login" class="login" aria-labelledby="loginHeading">
+    <h1 class="login-title" id="loginHeading">SIGN IN</h1>
+    <p class="login-subtitle">Welcome back, Commander</p>
+
+    <!-- pill tab switcher -->
+    <div class="tabs" role="tablist">
+      <button id="tabLogin" role="tab" aria-selected="true">Sign In</button>
+      <button id="tabRegister" role="tab" aria-selected="false">Create Account</button>
+    </div>
+
+    <!-- username -->
+    <label class="input-wrap" aria-label="Username">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      <input id="user" placeholder="Username" autocomplete="username" autocapitalize="none" maxlength="20">
+    </label>
+
+    <!-- password -->
+    <label class="input-wrap" aria-label="Password">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+    </label>
+
+    <!-- repeat password (register only) -->
+    <label class="input-wrap hidden" aria-label="Repeat password">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <input id="pw2" type="password" placeholder="Repeat password" autocomplete="new-password">
+    </label>
+
+    <!-- invite (register only) -->
+    <label class="input-wrap hidden" aria-label="Invite code">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7h3a5 5 0 0 1 0 10h-3"/><path d="M9 17H6a5 5 0 0 1 0-10h3"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <input id="invite" placeholder="Invite code" autocomplete="off">
+    </label>
+
+    <p id="authHint" class="hidden">
+      Username: 3-20 letters, numbers or underscore. Password: min 8 characters.
+    </p>
+    <div id="authErr" class="err" role="alert"></div>
+
+    <button class="primary" id="authBtn">Sign In</button>
+
+    <p class="login-footer">
+      Don't have an account? <a id="switchToRegister">Sign Up</a>
+    </p>
+  </section>
+</div>
+
+<div id="app" class="app hidden">
+  <div class="app-moon" aria-hidden="true"></div>
+  <aside>
+    <div>
+      <h1>KIRO DEV</h1>
+      <div class="row" style="margin-bottom:10px">
+        <span id="whoami" class="muted" style="flex:1"></span>
+        <button id="logoutBtn">Logout</button>
+      </div>
+      <div id="statusBadge" class="badge"><span class="dot"></span><span id="statusText">offline</span></div>
+      <div id="botTag" class="muted"></div>
+      <div id="lastErr" class="err"></div>
+    </div>
+    <div>
+      <h3>Bot Token</h3>
+
+      <!-- shows when NO token is saved -->
+      <div id="tokenSetup">
+        <p class="muted" style="font-size:13px;margin:0 0 10px">
+          No saved token. Paste your bot token to get started.
+        </p>
+        <div class="token-wrap">
+          <input id="token" type="password" placeholder="Paste bot token here…" autocomplete="off">
+          <button class="token-eye" type="button" onclick="toggleTokenVis('token',this)" title="Show/hide token">👁</button>
+        </div>
+        <button class="primary" id="saveToken" style="width:100%">💾 Save &amp; Start Bot</button>
+        <div id="tokenErr" class="err" style="margin-top:6px"></div>
+      </div>
+
+      <!-- shows when token IS already saved -->
+      <div id="tokenSaved" class="hidden">
+        <div class="token-status-card">
+          <span class="token-lock">🔐</span>
+          <div>
+            <div style="color:#fff;font-weight:700;font-size:13px">Token saved</div>
+            <div style="color:rgba(255,255,255,.45);font-size:11px">Encrypted &amp; stored securely</div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;gap:6px">
+          <button id="startBtn" class="btn-action">▶ Start</button>
+          <button id="stopBtn" class="btn-action">■ Stop</button>
+        </div>
+        <button id="replaceTokenBtn" class="btn-replace" style="margin-top:8px;width:100%">🔄 Replace Token</button>
+        <button id="forgetBtn" class="btn-danger" style="margin-top:6px;width:100%">🗑 Remove Token</button>
+      </div>
+
+      <!-- replace flow (hidden by default) -->
+      <div id="tokenReplace" class="hidden" style="margin-top:10px">
+        <div class="token-wrap">
+          <input id="tokenNew" type="password" placeholder="Paste new token here…" autocomplete="off">
+          <button class="token-eye" type="button" onclick="toggleTokenVis('tokenNew',this)" title="Show/hide token">👁</button>
+        </div>
+        <div class="row" style="gap:6px">
+          <button class="primary" id="saveNewToken" style="flex:1">✅ Save New Token</button>
+          <button id="cancelReplaceBtn" style="flex:0 0 auto">✕</button>
+        </div>
+        <div id="tokenReplaceErr" class="err" style="margin-top:6px"></div>
+      </div>
+    </div>
+    <div>
+      <h3>Servers</h3>
+      <div id="servers" class="servers"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="empty" class="muted">Add a token, then select a server on the left.</div>
+    <div id="guildView" class="hidden">
+      <h2 id="guildName"></h2>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div id="tabBody" class="panel"></div>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="hidden" role="status"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  kids.flat().forEach((k) => e.append(k));
+  return e;
+};
+
+function toggleTokenVis(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  btn.textContent = show ? '🙈' : '👁';
+  btn.title = show ? 'Hide token' : 'Show token';
+}
+let toastTimer;
+const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 3000); };
+
+async function api(p, method = 'GET', body) {
+  const r = await fetch('/api' + p, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && p !== '/login' && p !== '/register') { showLogin(); throw new Error('Sign in required.'); }
+  if (!r.ok) throw new Error(j.error || 'An error occurred.');
+  return j;
+}
+const act = async (fn, okMsg) => { try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(e.message); } };
+
+let mode = 'login', inviteRequired = false;
+function setMode(m) {
+  mode = m;
+  const reg = m === 'register';
+  $('#tabLogin').ariaSelected = String(!reg);
+  $('#tabRegister').ariaSelected = String(reg);
+  $('#pw2').closest('label').classList.toggle('hidden', !reg);
+  $('#invite').closest('label').classList.toggle('hidden', !reg || !inviteRequired);
+  $('#authHint').classList.toggle('hidden', !reg);
+  $('#authBtn').textContent = reg ? 'Create Account' : 'Sign In';
+  $('#pw').autocomplete = reg ? 'new-password' : 'current-password';
+  $('#authErr').textContent = '';
+  const subtitle = document.querySelector('.login-subtitle');
+  if (subtitle) subtitle.textContent = reg ? 'Join the adventure' : 'Welcome back, Commander';
+  const link = $('#switchToRegister');
+  if (link) { link.textContent = reg ? 'Sign In' : 'Sign Up'; link.onclick = () => setMode(reg ? 'login' : 'register'); }
+}
+$('#tabLogin').onclick = () => setMode('login');
+$('#tabRegister').onclick = () => setMode('register');
+$('#switchToRegister').onclick = () => setMode('register');
+
+function showLogin() {
+  currentGuild = null; gdata = null;
+  $('#guildView').classList.add('hidden'); $('#empty').classList.remove('hidden');
+  $('#app').classList.add('hidden'); $('#loginScreen').classList.remove('hidden');
+  fetch('/api/config').then((r) => r.json()).then((c) => { inviteRequired = c.inviteRequired; setMode(mode); }).catch(() => {});
+}
+$('#authBtn').onclick = async () => {
+  $('#authErr').textContent = '';
+  try {
+    const password = $('#pw').value;
+    if (mode === 'register' && password !== $('#pw2').value) throw new Error('Passwords do not match.');
+    await api(mode === 'login' ? '/login' : '/register', 'POST', { username: $('#user').value.trim(), password, invite: $('#invite').value.trim() });
+    $('#pw').value = ''; $('#pw2').value = '';
+    await boot();
+  } catch (e) { $('#authErr').textContent = e.message; }
+};
+['#user', '#pw', '#pw2', '#invite'].forEach((id) => { $(id).onkeydown = (e) => { if (e.key === 'Enter') $('#authBtn').click(); }; });
+$('#token').onkeydown = (e) => { if (e.key === 'Enter') $('#saveToken').click(); };
+$('#tokenNew').onkeydown = (e) => { if (e.key === 'Enter') $('#saveNewToken').click(); };
+$('#logoutBtn').onclick = () => act(async () => { await api('/logout', 'POST'); showLogin(); });
+
+let state = { guilds: [] }, currentGuild = null, tab = 'send', gdata = null;
+
+async function refresh() {
+  state = await api('/state');
+  $('#statusBadge').className = 'badge ' + state.status;
+  $('#statusText').textContent = { online: 'Online', offline: 'Offline', connecting: 'Connecting…', reconnecting: 'Reconnecting…' }[state.status] || state.status;
+  $('#whoami').textContent = '@' + state.username;
+  $('#botTag').textContent = state.tag ? `${state.tag}` : '';
+  $('#lastErr').textContent = state.lastError || '';
+
+  // Token UI state
+  const hasToken = !!state.hasToken;
+  const isOnline = state.status === 'online';
+  const isOff    = state.status === 'offline';
+  $('#tokenSetup').classList.toggle('hidden', hasToken);
+  $('#tokenSaved').classList.toggle('hidden', !hasToken);
+  if (!hasToken) {
+    $('#tokenReplace').classList.add('hidden');
+    $('#tokenNew').value = '';
+  }
+  if (hasToken) {
+    $('#startBtn').disabled = isOnline;
+    $('#stopBtn').disabled  = isOff;
+  }
+
+  const box = $('#servers'); box.replaceChildren();
+  if (!state.guilds.length) box.append(el('span', { className: 'muted', textContent: 'None yet. Invite the bot to a server.' }));
+  state.guilds.forEach((g) => box.append(el('button', {
+    textContent: g.name, ariaPressed: String(g.id === currentGuild),
+    onclick: () => openGuild(g.id),
+  }, el('span', { className: 'muted', textContent: g.members }))));
+}
+
+$('#saveToken').onclick = async () => {
+  $('#tokenErr').textContent = '';
+  const t = $('#token').value.trim();
+  if (!t) { $('#tokenErr').textContent = 'Please paste a token first.'; return; }
+  await act(async () => {
+    await api('/token', 'POST', { token: t });
+    $('#token').value = '';
+    await refresh();
+  }, '✅ Token saved! Bot is now online.');
+};
+
+$('#saveNewToken').onclick = async () => {
+  $('#tokenReplaceErr').textContent = '';
+  const t = $('#tokenNew').value.trim();
+  if (!t) { $('#tokenReplaceErr').textContent = 'Please paste the new token first.'; return; }
+  await act(async () => {
+    await api('/token', 'POST', { token: t });
+    $('#tokenNew').value = '';
+    $('#tokenReplace').classList.add('hidden');
+    await refresh();
+  }, '✅ Token replaced! Bot restarted.');
+};
+
+$('#replaceTokenBtn').onclick = () => {
+  $('#tokenReplace').classList.remove('hidden');
+  $('#tokenNew').focus();
+};
+
+$('#cancelReplaceBtn').onclick = () => {
+  $('#tokenReplace').classList.add('hidden');
+  $('#tokenNew').value = '';
+  $('#tokenReplaceErr').textContent = '';
+};
+
+$('#startBtn').onclick = () => act(async () => { await api('/bot/start', 'POST'); await refresh(); }, '▶ Bot started.');
+$('#stopBtn').onclick  = () => act(async () => { await api('/bot/stop',  'POST'); await refresh(); }, '■ Bot stopped.');
+
+$('#forgetBtn').onclick = () => {
+  if (!confirm('Remove the saved token and stop the bot?')) return;
+  act(async () => {
+    await api('/token', 'DELETE');
+    currentGuild = null;
+    $('#guildView').classList.add('hidden');
+    $('#empty').classList.remove('hidden');
+    await refresh();
+  }, '🗑 Token removed.');
+};
+
+async function openGuild(id) {
+  currentGuild = id;
+  await act(async () => {
+    gdata = await api('/guild/' + id);
+    $('#empty').classList.add('hidden'); $('#guildView').classList.remove('hidden');
+    $('#guildName').textContent = state.guilds.find((g) => g.id === id).name;
+    await refresh(); renderTabs();
+  });
+}
+
+const TABS = {
+  send:         '📨 Send',
+  members:      '👥 Members',
+  moderation:   '🔨 Moderation',
+  rules:        '🤖 Auto-reply',
+  welcome:      '👋 Welcome',
+  welcomer:     '🎉 Welcomer',
+  birthday:     '🎂 Birthday',
+  verification: '✅ Verification',
+  ticket:       '🎫 Ticket',
+  reactionrole: '🎭 Reaction Role',
+  events:       '📅 Events',
+  giveaway:     '🎁 Giveaway',
+};
+function renderTabs() {
+  const t = $('#tabs'); t.replaceChildren();
+  Object.entries(TABS).forEach(([k, label]) => t.append(el('button', { textContent: label, role: 'tab', ariaSelected: String(k === tab), onclick: () => { tab = k; renderTabs(); } })));
+  const views = { send: viewSend, members: viewMembers, moderation: viewModeration, rules: viewRules, welcome: viewWelcome, welcomer: viewWelcomer, birthday: viewBirthday, verification: viewVerification, ticket: viewTicket, reactionrole: viewReactionRole, events: viewEvents, giveaway: viewGiveaway };
+  const body = $('#tabBody'); body.replaceChildren(...(views[tab] || viewSend)());
+}
+// ── Custom dark dropdown ──
+function makeCustomSelect(options, selectedValue, extraStyle) {
+  const wrap = el('div', { className: 'cselect' });
+  if (extraStyle) Object.assign(wrap.style, extraStyle);
+  let currentValue = selectedValue != null ? String(selectedValue) : '';
+
+  const triggerText = el('span');
+  const arrowSvg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  arrowSvg.setAttribute('viewBox','0 0 16 16'); arrowSvg.setAttribute('fill','none');
+  arrowSvg.style.cssText='width:14px;height:14px;flex-shrink:0;opacity:.6;transition:transform .2s';
+  const arrowPath = document.createElementNS('http://www.w3.org/2000/svg','path');
+  arrowPath.setAttribute('d','M4 6l4 4 4-4'); arrowPath.setAttribute('stroke','currentColor');
+  arrowPath.setAttribute('stroke-width','1.8'); arrowPath.setAttribute('stroke-linecap','round');
+  arrowPath.setAttribute('stroke-linejoin','round');
+  arrowSvg.append(arrowPath);
+  const trigger  = el('div', { className: 'cselect-trigger', tabIndex: 0 }, triggerText, arrowSvg);
+  const dropdown = el('div', { className: 'cselect-dropdown' });
+
+  const updateTrigger = () => {
+    const opt = options.find((o) => String(o.value) === currentValue);
+    triggerText.textContent = opt ? opt.label : (options[0] ? options[0].label : '');
+    triggerText.style.color = currentValue ? '' : 'var(--muted)';
+    arrowSvg.style.transform = wrap.classList.contains('open') ? 'rotate(180deg)' : '';
+  };
+  const drawOptions = () => {
+    dropdown.replaceChildren();
+    options.forEach((o) => {
+      const isSelected = String(o.value) === currentValue;
+      const isPlaceholder = o.value === '';
+      const item = el('div', {
+        className: ['cselect-option', isPlaceholder ? 'placeholder' : '', isSelected ? 'selected' : ''].join(' ').trim(),
+        textContent: o.label,
+      });
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        currentValue = String(o.value);
+        wrap.classList.remove('open');
+        updateTrigger(); drawOptions();
+        wrap.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      dropdown.append(item);
+    });
+  };
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('.cselect.open').forEach((d) => { if (d !== wrap) d.classList.remove('open'); });
+    wrap.classList.toggle('open');
+    updateTrigger();
+  });
+  trigger.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trigger.click(); }
+    if (e.key === 'Escape') { wrap.classList.remove('open'); updateTrigger(); }
+  });
+  document.addEventListener('click', () => { if (wrap.classList.contains('open')) { wrap.classList.remove('open'); updateTrigger(); } }, { capture: false });
+
+  updateTrigger(); drawOptions();
+  wrap.append(trigger, dropdown);
+
+  Object.defineProperty(wrap, 'value', {
+    get: () => currentValue,
+    set: (v) => { currentValue = String(v); updateTrigger(); drawOptions(); },
+  });
+  let _onchange = null;
+  Object.defineProperty(wrap, 'onchange', {
+    get: () => _onchange,
+    set: (fn) => { if (_onchange) wrap.removeEventListener('change', _onchange); _onchange = fn; if (fn) wrap.addEventListener('change', fn); },
+  });
+  return wrap;
+}
+
+const STYLE_OPTIONS = [['primary','🔵 Primary'],['secondary','⚫ Secondary'],['success','🟢 Success'],['danger','🔴 Danger']];
+
+const channelSelect = (value) => makeCustomSelect(
+  [{ value: '', label: 'Select a channel' }, ...gdata.channels.map((c) => ({ value: c.id, label: '# ' + c.name }))],
+  value || ''
+);
+const roleSelect = (value) => makeCustomSelect(
+  [{ value: '', label: 'Select a role' }, ...(gdata.roles || []).map((r) => ({ value: r.id, label: '@ ' + r.name }))],
+  value || ''
+);
+
+// ── Shared embed form builder ──
+function embedForm(defaults = {}) {
+  const color = el('input', { type: 'color', value: defaults.color || '#5865f2', title: 'Embed color' });
+  color.style.cssText = 'width:48px;height:36px;padding:2px;border-radius:8px;cursor:pointer;border:1px solid var(--line)';
+  const colorLabel = el('label', { style: 'display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)' }, color, '  Embed Color');
+  const title = el('input', { placeholder: 'Embed title…', value: defaults.title || '', maxLength: 256 });
+  const desc  = el('textarea', { placeholder: 'Embed description… (supports markdown)', maxLength: 4000 });
+  desc.value = defaults.description || '';
+  const footer = el('input', { placeholder: 'Footer text (optional)…', value: defaults.footer || '', maxLength: 2048 });
+  const image  = el('input', { placeholder: '🖼 Image URL (optional, shows big image at bottom)…', value: defaults.image || '' });
+  const thumb  = el('input', { placeholder: '🖼 Thumbnail URL (optional, shows small image at top-right)…', value: defaults.thumbnail || '' });
+  const preview = el('div', { className: 'embed-preview' });
+  const updatePreview = () => {
+    preview.style.borderLeftColor = color.value;
+    preview.innerHTML = `
+      <div class="ep-title">${title.value || '<span style="opacity:.4">Title</span>'}</div>
+      <div class="ep-desc">${(desc.value || '<span style="opacity:.4">Description</span>').replace(/\n/g,'<br>').slice(0,300)}</div>
+      ${footer.value ? `<div class="ep-footer">${footer.value}</div>` : ''}
+      ${image.value  ? `<img src="${image.value}"  class="ep-img"  onerror="this.style.display='none'" style="display:block">` : ''}
+      ${thumb.value  ? `<img src="${thumb.value}" class="ep-thumb" onerror="this.style.display='none'" style="display:block">` : ''}
+    `;
+  };
+  [color, title, desc, footer, image, thumb].forEach((e) => { e.oninput = updatePreview; e.onchange = updatePreview; });
+  updatePreview();
+  return {
+    nodes: [colorLabel, title, desc, footer, image, thumb, el('p', { className: 'muted', style: 'font-size:12px;margin:2px 0 0' }, '👆 Live preview:'), preview],
+    get: () => ({ color: color.value, title: title.value, description: desc.value, footer: footer.value, image: image.value, thumbnail: thumb.value }),
+  };
+}
+
+function viewSend() {
+  const ch  = channelSelect('');
+
+  // ── Reusable toggle switch builder ──
+  const makeToggle = (labelText) => {
+    const wrap  = el('label', { className: 'toggle-row' });
+    const sw    = el('label', { className: 'toggle-switch' });
+    const input = el('input', { type: 'checkbox' });
+    const track = el('span', { className: 'toggle-track' });
+    const thumb = el('span', { className: 'toggle-thumb' });
+    track.append(thumb);
+    sw.append(input, track);
+    wrap.append(sw, el('span', { className: 'toggle-label', textContent: labelText }));
+    return { wrap, input };
+  };
+
+  // ── Mode selector (tab-style pills) ──
+  // Modes: 'text' | 'image-text' | 'embed'
+  let sendMode = 'text';
+
+  const modePills = el('div', { style: 'display:flex;gap:6px;margin-bottom:12px' });
+  const modeConfigs = [
+    { key: 'text',       label: '💬 Text' },
+    { key: 'image-text', label: '🖼️ Image + Text' },
+    { key: 'embed',      label: '📋 Embed' },
+  ];
+  const pillBtns = {};
+  modeConfigs.forEach(({ key, label }) => {
+    const btn = el('button', {
+      textContent: label,
+      style: 'flex:1;padding:8px;border-radius:8px;font-size:13px;font-weight:600;transition:background .15s,border-color .15s',
+    });
+    pillBtns[key] = btn;
+    btn.onclick = () => setMode(key);
+    modePills.append(btn);
+  });
+
+  const activatePill = (key) => {
+    Object.entries(pillBtns).forEach(([k, b]) => {
+      const active = k === key;
+      b.style.background     = active ? 'var(--accent)' : 'var(--surface)';
+      b.style.color          = active ? 'var(--accent-ink)' : 'var(--ink)';
+      b.style.borderColor    = active ? 'var(--accent)' : 'var(--line)';
+    });
+  };
+
+  // ── Section: plain text ──
+  const textSection = el('div');
+  const msg = el('textarea', { placeholder: 'Message…', maxLength: 2000 });
+  textSection.append(msg);
+
+  // ── Section: image + text ──
+  const imgTextSection = el('div', { className: 'hidden' });
+
+  const imgUrl = el('input', { placeholder: '🖼️ Image URL (https://…)', type: 'url' });
+  imgUrl.style.cssText = 'margin-bottom:8px';
+
+  // Live image preview
+  const imgPreview = el('div', {
+    style: 'margin-bottom:8px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid var(--line);min-height:48px;display:flex;align-items:center;justify-content:center;',
+  });
+  const imgPreviewImg = el('img', { style: 'max-width:100%;max-height:260px;display:none;border-radius:10px' });
+  const imgPreviewPlaceholder = el('span', { textContent: 'Image preview will appear here', style: 'color:var(--muted);font-size:12px;padding:12px' });
+  imgPreview.append(imgPreviewImg, imgPreviewPlaceholder);
+
+  imgUrl.oninput = () => {
+    const v = imgUrl.value.trim();
+    if (v) {
+      imgPreviewImg.src = v;
+      imgPreviewImg.style.display = 'block';
+      imgPreviewPlaceholder.style.display = 'none';
+    } else {
+      imgPreviewImg.style.display = 'none';
+      imgPreviewPlaceholder.style.display = '';
+    }
+  };
+
+  const imgText = el('textarea', { placeholder: 'Text below the image… (supports markdown)', maxLength: 2000 });
+  imgText.style.cssText = 'margin-top:8px';
+
+  // Preview of the full layout
+  const imgTextPreview = el('div', {
+    style: 'margin-top:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);overflow:hidden;font-size:13px',
+  });
+  const imgTextPreviewHeader = el('div', {
+    style: 'padding:8px 12px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted);letter-spacing:.5px',
+    textContent: 'DISCORD PREVIEW',
+  });
+  const imgTextPreviewImg = el('img', { style: 'width:100%;max-height:280px;object-fit:cover;display:none' });
+  const imgTextPreviewSpacer = el('div', { style: 'height:0;display:none' }); // just for layout
+  const imgTextPreviewText = el('div', {
+    style: 'padding:10px 12px;color:var(--ink);white-space:pre-wrap;word-break:break-word;display:none',
+  });
+  imgTextPreview.append(imgTextPreviewHeader, imgTextPreviewImg, imgTextPreviewText);
+
+  const updateImgTextPreview = () => {
+    const hasImg  = !!imgUrl.value.trim();
+    const hasTxt  = !!imgText.value.trim();
+    imgTextPreviewImg.src           = imgUrl.value.trim();
+    imgTextPreviewImg.style.display = hasImg ? 'block' : 'none';
+    imgTextPreviewText.textContent  = imgText.value;
+    imgTextPreviewText.style.display = hasTxt ? 'block' : 'none';
+    imgTextPreviewImg.onerror = () => { imgTextPreviewImg.style.display = 'none'; };
+  };
+  imgUrl.addEventListener('input', updateImgTextPreview);
+  imgText.addEventListener('input', updateImgTextPreview);
+
+  imgTextSection.append(
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-bottom:4px' }, 'Image URL'),
+    imgUrl,
+    imgPreview,
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-bottom:4px;margin-top:4px' }, 'Text below image'),
+    imgText,
+    imgTextPreview,
+  );
+
+  // ── Section: full embed ──
+  const embedSection = el('div', { className: 'hidden' });
+  const f = embedForm({ color: '#5865f2' });
+  f.nodes.forEach((n) => embedSection.append(n));
+
+  // ── Buttons toggle (shared across all modes) ──
+  const { wrap: btnsToggleWrap, input: btnsToggleInput } = makeToggle('Attach Link Buttons');
+  const btnsSection = el('div', { className: 'hidden' });
+  const linkBtns = [];
+  const btnsWrap = el('div');
+  btnsSection.append(btnsWrap);
+
+  const drawLinkBtns = () => {
+    btnsWrap.replaceChildren();
+    linkBtns.forEach((b, i) => {
+      const labelInput = el('input', { placeholder: 'Button label…', value: b.label, maxLength: 80 });
+      const urlInput   = el('input', { placeholder: 'https://…', value: b.url, type: 'url' });
+      labelInput.oninput = (e) => (b.label = e.target.value);
+      urlInput.oninput   = (e) => (b.url   = e.target.value);
+      const removeBtn = el('button', {
+        textContent: '✕',
+        style: 'flex:0 0 auto;',
+        onclick: () => { linkBtns.splice(i, 1); drawLinkBtns(); },
+      });
+      btnsWrap.append(el('div', { className: 'link-btn-row', style: 'margin-bottom:6px' },
+        labelInput, urlInput, removeBtn
+      ));
+    });
+    if (!linkBtns.length) {
+      btnsWrap.append(el('p', { className: 'muted', style: 'font-size:13px;margin:0' }, 'No buttons yet. Add one below.'));
+    }
+  };
+  drawLinkBtns();
+
+  const addBtnBtn = el('button', {
+    textContent: '+ Add Button',
+    style: 'margin-top:6px;',
+    onclick: () => { linkBtns.push({ label: '', url: '' }); drawLinkBtns(); },
+  });
+  btnsSection.append(addBtnBtn);
+
+  btnsToggleInput.onchange = () => {
+    btnsSection.classList.toggle('hidden', !btnsToggleInput.checked);
+  };
+
+  // ── Mode switcher logic ──
+  const setMode = (key) => {
+    sendMode = key;
+    activatePill(key);
+    textSection.classList.toggle('hidden',    key !== 'text');
+    imgTextSection.classList.toggle('hidden', key !== 'image-text');
+    embedSection.classList.toggle('hidden',   key !== 'embed');
+  };
+  setMode('text');
+
+  // ── Send ──
+  const sendBtn = el('button', { className: 'primary', textContent: '📨 Send', style: 'width:100%;margin-top:4px',
+    onclick: () => act(async () => {
+      if (!ch.value) throw new Error('Please select a channel.');
+      const useBtns = btnsToggleInput.checked;
+      const buttons = useBtns ? linkBtns.filter((b) => b.label && b.url) : [];
+
+      if (sendMode === 'text') {
+        const content = msg.value.trim();
+        if (!content) throw new Error('Message cannot be empty.');
+        await api(`/guild/${currentGuild}/send`, 'POST', { channelId: ch.value, content, buttons });
+        msg.value = '';
+
+      } else if (sendMode === 'image-text') {
+        const imageUrl  = imgUrl.value.trim();
+        const textBelow = imgText.value.trim();
+        if (!imageUrl) throw new Error('Please enter an image URL.');
+        // Send as embed: image on top, description = zero-width space + newlines + text
+        // This gives the classic Discord "image → gap → text" look
+        const spacer = '\u200b\n\u200b\n\u200b';
+        const description = textBelow ? spacer + '\n' + textBelow : spacer;
+        await api(`/guild/${currentGuild}/send`, 'POST', {
+          channelId: ch.value,
+          content: '',
+          buttons,
+          embed: { color: '#2b2d31', title: '', description, footer: '', image: imageUrl, thumbnail: '' },
+        });
+        imgUrl.value  = '';
+        imgText.value = '';
+        updateImgTextPreview();
+        imgPreviewImg.style.display = 'none';
+        imgPreviewPlaceholder.style.display = '';
+
+      } else {
+        // embed mode
+        const content = '';
+        await api(`/guild/${currentGuild}/send`, 'POST', { channelId: ch.value, content, embed: f.get(), buttons });
+      }
+    }, '✅ Sent!')
+  });
+
+  return [
+    ch,
+    modePills,
+    textSection,
+    imgTextSection,
+    embedSection,
+    btnsToggleWrap,
+    btnsSection,
+    sendBtn,
+  ];
+}
+
+function viewMembers() {
+  const filter = el('input', { placeholder: 'Search members…' });
+  const list = el('div', { className: 'list' });
+  const draw = () => {
+    list.replaceChildren();
+    const q = filter.value.toLowerCase();
+    gdata.members.filter((m) => !q || (m.name + m.tag).toLowerCase().includes(q)).forEach((m) => list.append(el('div', { className: 'item' },
+      el('span', {}, m.name + ' ', el('span', { className: 'muted', textContent: '@' + m.tag + (m.bot ? ' (bot)' : '') })),
+      el('span', { className: 'row' },
+        el('button', { textContent: 'Kick', onclick: () => confirm(`Kick ${m.name}?`) && act(async () => { await api(`/guild/${currentGuild}/kick`, 'POST', { userId: m.id }); await openGuild(currentGuild); }, 'Kicked.') }),
+        el('button', { className: 'danger', textContent: 'Ban', onclick: () => confirm(`Ban ${m.name}?`) && act(async () => { await api(`/guild/${currentGuild}/ban`, 'POST', { userId: m.id }); await openGuild(currentGuild); }, 'Banned.') }),
+      ))));
+  };
+  filter.oninput = draw; draw();
+  return [el('p', { className: 'muted', textContent: 'Only the first 100 members are shown.' }), filter, list];
+}
+
+function viewModeration() {
+  // ── Section 1: Ban / Kick / Mute members ──
+  const filter = el('input', { placeholder: '🔍 Search members…', style: 'margin-bottom:8px' });
+  const memberList = el('div', { className: 'list' });
+
+  // Mute duration input (shared, shown per row)
+  const drawMembers = () => {
+    memberList.replaceChildren();
+    const q = filter.value.toLowerCase();
+    const filtered = gdata.members.filter((m) => !m.bot && (!q || (m.name + m.tag).toLowerCase().includes(q)));
+    if (!filtered.length) {
+      memberList.append(el('div', { className: 'item', style: 'color:var(--muted);font-size:13px' }, 'No members found.'));
+      return;
+    }
+    filtered.forEach((m) => {
+      const muteMin = el('input', { type: 'number', value: '10', min: '1', max: '40320', title: 'Mute duration (minutes)', style: 'width:70px;padding:5px 8px;font-size:12px' });
+      memberList.append(el('div', { className: 'item', style: 'flex-wrap:wrap;gap:8px' },
+        el('span', { style: 'flex:1;min-width:120px' },
+          el('span', { style: 'font-weight:600' }, m.name + ' '),
+          el('span', { className: 'muted', style: 'font-size:12px' }, '@' + m.tag),
+        ),
+        el('span', { className: 'row', style: 'gap:6px;flex-wrap:wrap' },
+          el('button', {
+            textContent: '🔇 Mute', style: 'font-size:12px;padding:6px 10px',
+            onclick: () => {
+              const mins = Math.max(1, parseInt(muteMin.value, 10) || 10);
+              if (!confirm(`Mute ${m.name} for ${mins} minute(s)?`)) return;
+              act(async () => {
+                await api(`/guild/${currentGuild}/mute`, 'POST', { userId: m.id, minutes: mins });
+              }, `🔇 Muted ${m.name} for ${mins} min.`);
+            },
+          }),
+          muteMin,
+          el('button', {
+            textContent: '👢 Kick', style: 'font-size:12px;padding:6px 10px',
+            onclick: () => confirm(`Kick ${m.name}?`) && act(async () => {
+              await api(`/guild/${currentGuild}/kick`, 'POST', { userId: m.id });
+              await openGuild(currentGuild);
+            }, `👢 Kicked ${m.name}.`),
+          }),
+          el('button', {
+            className: 'danger', textContent: '🔨 Ban', style: 'font-size:12px;padding:6px 10px',
+            onclick: () => confirm(`Ban ${m.name}? This cannot be undone.`) && act(async () => {
+              await api(`/guild/${currentGuild}/ban`, 'POST', { userId: m.id });
+              await openGuild(currentGuild);
+            }, `🔨 Banned ${m.name}.`),
+          }),
+        )
+      ));
+    });
+  };
+  filter.oninput = drawMembers;
+  drawMembers();
+
+  // ── Commands info card ──
+  const cmdCard = el('div', {
+    style: 'background:rgba(255,100,100,.06);border:1px solid rgba(255,100,100,.2);border-radius:12px;padding:14px 16px;margin-bottom:16px',
+  },
+    el('div', { style: 'display:flex;align-items:center;gap:8px;margin-bottom:8px' },
+      el('span', { style: 'font-size:18px' }, '⚔️'),
+      el('span', { style: 'font-weight:700;font-size:14px;color:var(--ink)' }, 'Discord Slash Commands'),
+    ),
+    el('p', { style: 'font-size:12px;color:var(--muted);margin:0 0 10px' },
+      'These commands are available to moderators directly in Discord:'),
+    ...[
+      ['/ban @user [reason]',    '🔨', 'Permanently ban a member from the server.'],
+      ['/kick @user [reason]',   '👢', 'Remove a member (they can rejoin).'],
+      ['/mute @user [duration] [reason]', '🔇', 'Timeout a member (Discord mute). Duration in minutes, default 10.'],
+    ].map(([cmd, icon, desc]) =>
+      el('div', { style: 'display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)' },
+        el('span', { style: 'font-size:16px;line-height:1.4' }, icon),
+        el('div', {},
+          el('code', { style: 'font-size:12px;background:rgba(255,255,255,.1);padding:2px 6px;border-radius:4px;color:var(--ink)' }, cmd),
+          el('div', { style: 'font-size:12px;color:var(--muted);margin-top:3px' }, desc),
+        )
+      )
+    )
+  );
+
+  // ── Section 2: Channel Purge ──
+  const purgeCh     = channelSelect('');
+  const purgeAmount = el('input', { type: 'number', value: '10', min: '1', max: '100', placeholder: 'Number of messages (1–100)' });
+  const purgeCard = el('div', {
+    style: 'background:rgba(255,165,0,.06);border:1px solid rgba(255,165,0,.2);border-radius:12px;padding:14px 16px;margin-top:20px',
+  },
+    el('div', { style: 'display:flex;align-items:center;gap:8px;margin-bottom:8px' },
+      el('span', { style: 'font-size:18px' }, '🧹'),
+      el('span', { style: 'font-weight:700;font-size:14px;color:var(--ink)' }, 'Purge Channel Messages'),
+    ),
+    el('p', { style: 'font-size:12px;color:var(--muted);margin:0 0 12px' },
+      'Bulk-delete up to 100 recent messages from a channel. Only messages under 14 days old can be deleted (Discord limit).'),
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-bottom:4px' }, 'Channel'),
+    purgeCh,
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:10px;margin-bottom:4px' }, 'Number of messages to delete'),
+    purgeAmount,
+    el('button', {
+      className: 'danger', textContent: '🧹 Purge Messages', style: 'width:100%;margin-top:12px;font-size:14px;padding:11px',
+      onclick: () => {
+        const amt = Math.max(1, Math.min(100, parseInt(purgeAmount.value, 10) || 10));
+        if (!purgeCh.value) { toast('Please select a channel.'); return; }
+        if (!confirm(`Delete the last ${amt} message(s) from that channel? This cannot be undone.`)) return;
+        act(async () => {
+          const r = await api(`/guild/${currentGuild}/purge`, 'POST', { channelId: purgeCh.value, amount: amt });
+          toast(`🧹 Deleted ${r.deleted} message(s).`);
+        });
+      },
+    })
+  );
+
+  return [
+    cmdCard,
+    el('h3', { style: 'margin:0 0 10px' }, '👥 Ban / Kick / Mute Members'),
+    el('p', { className: 'muted', style: 'font-size:12px;margin:0 0 10px' }, 'First 100 members shown. Bots are hidden.'),
+    filter, memberList,
+    purgeCard,
+  ];
+}
+
+function viewRules() {
+  const rules = gdata.rules.map((r) => ({ ...r }));
+  const wrap = el('div', { className: 'panel' });
+  const draw = () => {
+    wrap.replaceChildren();
+    rules.forEach((r, i) => wrap.append(el('div', { className: 'row' },
+      el('input', { value: r.keyword, placeholder: 'When message contains…', oninput: (e) => (r.keyword = e.target.value) }),
+      el('input', { value: r.reply, placeholder: 'Reply with…', oninput: (e) => (r.reply = e.target.value) }),
+      el('button', { className: 'danger', textContent: '✕', onclick: () => { rules.splice(i, 1); draw(); } }))));
+    if (!rules.length) wrap.append(el('p', { className: 'muted', textContent: 'No rules yet. Add one.' }));
+  };
+  draw();
+  return [wrap, el('div', { className: 'row' },
+    el('button', { textContent: '+ Add Rule', onclick: () => { rules.push({ keyword: '', reply: '' }); draw(); } }),
+    el('button', { className: 'primary', textContent: 'Save', onclick: () => act(async () => { await api(`/guild/${currentGuild}/rules`, 'PUT', { rules }); gdata = await api('/guild/' + currentGuild); }, 'Rules saved.') }))];
+}
+
+function viewWelcome() {
+  const ch = channelSelect(gdata.welcome.channelId);
+  const text = el('textarea', { value: gdata.welcome.text, placeholder: 'e.g. Welcome {user} to {server}!' });
+  return [el('p', { className: 'muted', textContent: 'Use {user} and {server}. Leave the message blank to disable.' }), ch, text,
+    el('button', { className: 'primary', textContent: 'Save', onclick: () => act(async () => { await api(`/guild/${currentGuild}/welcome`, 'PUT', { channelId: ch.value, text: text.value }); }, 'Saved.') })];
+}
+
+// ── 1. Welcomer ──
+function viewWelcomer() {
+  const s  = gdata.settings.welcomer || {};
+  const ch = channelSelect(s.channelId || '');
+  const f  = embedForm({ color: s.color || '#5865f2', title: s.title, description: s.description, footer: s.footer, image: s.image, thumbnail: s.thumbnail });
+  return [
+    el('p', { className: 'muted', style: 'font-size:13px' }, 'Send this embed to new members. Use {user}, {username}, {server}.'),
+    el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Channel'), ch,
+    ...f.nodes,
+    el('button', { className: 'primary', textContent: '💾 Save & Send Preview', onclick: () => act(async () => {
+      await api(`/guild/${currentGuild}/welcomer`, 'PUT', { channelId: ch.value, ...f.get() });
+      gdata = await api('/guild/' + currentGuild);
+    }, '✅ Welcomer saved!') }),
+  ];
+}
+
+// ── 2. Birthday ──
+function viewBirthday() {
+  const s  = gdata.settings.birthday || {};
+  const ch = channelSelect(s.channelId || '');
+  const rl = roleSelect(s.roleId || '');
+  const f  = embedForm({ color: s.color || '#FF73FA', title: s.title || '🎂 Happy Birthday!', description: s.description || 'Happy Birthday {user}! 🎉', footer: s.footer, image: s.image, thumbnail: s.thumbnail });
+  return [
+    el('p', { className: 'muted', style: 'font-size:13px' }, 'Configure the birthday announcement and the role granted on a member\'s birthday.'),
+    el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Announcement Channel'), ch,
+    el('label', { style: 'font-size:13px;color:var(--muted);margin-top:8px;display:block' }, 'Birthday Role (optional)'), rl,
+    ...f.nodes,
+    el('button', { className: 'primary', textContent: '💾 Save & Send Preview', onclick: () => act(async () => {
+      await api(`/guild/${currentGuild}/birthday`, 'PUT', { channelId: ch.value, roleId: rl.value, ...f.get() });
+      gdata = await api('/guild/' + currentGuild);
+    }, '✅ Birthday saved!') }),
+  ];
+}
+
+// ── 3. Verification ──
+function viewVerification() {
+  const s  = gdata.settings.verification || {};
+  const ch = channelSelect(s.channelId || '');
+  const rl = roleSelect(s.roleId || '');
+  const f  = embedForm({ color: s.color || '#57F287', title: s.title || '✅ Verification', description: s.description || 'Click the button to verify and gain access to the server.', footer: s.footer, image: s.image, thumbnail: s.thumbnail });
+
+  // ── Button customisation ──
+  const btnLabel = el('input', { placeholder: 'Button label…', value: s.btnLabel || '✅ Verify', maxLength: 80 });
+  const btnStyle = makeCustomSelect(
+    [['success','🟢 Green (Success)'],['primary','🔵 Blue (Primary)'],['secondary','⚫ Grey (Secondary)'],['danger','🔴 Red (Danger)']].map(([v,t])=>({value:v,label:t})),
+    s.btnStyle || 'success'
+  );
+
+  return [
+    el('p', { className: 'muted', style: 'font-size:13px' }, 'Send a verification embed. When a user clicks the button, they automatically receive the role.'),
+    el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Channel'), ch,
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:8px' }, 'Role to Give'), rl,
+    ...f.nodes,
+    el('h3', { textContent: 'Verify Button', style: 'margin-top:14px' }),
+    el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Button Label'), btnLabel,
+    el('label', { style: 'font-size:13px;color:var(--muted);margin-top:8px;display:block' }, 'Button Color'), btnStyle,
+    el('button', { className: 'primary', textContent: '📨 Send Verification Embed', style: 'margin-top:10px', onclick: () => act(async () => {
+      if (!rl.value) throw new Error('Please select a role.');
+      if (!ch.value) throw new Error('Please select a channel.');
+      await api(`/guild/${currentGuild}/verification`, 'POST', { channelId: ch.value, roleId: rl.value, btnLabel: btnLabel.value.trim() || '✅ Verify', btnStyle: btnStyle.value, ...f.get() });
+    }, '✅ Verification embed sent!') }),
+  ];
+}
+
+// ── 4. Ticket ──
+function viewTicket() {
+  const s   = gdata.settings.ticket || { buttons: [] };
+  const ch  = channelSelect(s.channelId || '');
+  const f   = embedForm({ color: s.color || '#5865f2', title: s.title || '🎫 Support Tickets', description: s.description || 'Select a category to open a ticket.', footer: s.footer, image: s.image, thumbnail: s.thumbnail });
+  const btns = (s.buttons || [{ label: 'Open Ticket', style: 'primary' }]).map((b) => ({ ...b }));
+  const btnWrap = el('div', { className: 'panel' });
+
+  const styleSelect = (val) => makeCustomSelect(STYLE_OPTIONS.map(([v,t])=>({value:v,label:t})), val || 'primary', { flex: '0 0 130px' });
+
+  const drawBtns = () => {
+    btnWrap.replaceChildren();
+    btns.forEach((b, i) => btnWrap.append(el('div', { className: 'row', style: 'gap:6px' },
+      el('input', { value: b.label, placeholder: 'Button label…', maxLength: 80, style: 'flex:1', oninput: (e) => (b.label = e.target.value) }),
+      (() => { const ss = styleSelect(b.style); ss.onchange = (e) => (b.style = e.target.value); return ss; })(),
+      el('button', { textContent: '✕', style: 'flex:0 0 auto', onclick: () => { btns.splice(i, 1); drawBtns(); } })
+    )));
+    if (!btns.length) btnWrap.append(el('p', { className: 'muted', textContent: 'No buttons. Add one.' }));
+  };
+  drawBtns();
+
+  return [
+    el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Channel'), ch,
+    ...f.nodes,
+    el('h3', { textContent: 'Ticket Buttons', style: 'margin-top:14px' }),
+    btnWrap,
+    el('button', { textContent: '+ Add Button', onclick: () => { btns.push({ label: '', style: 'primary' }); drawBtns(); } }),
+    el('button', { className: 'primary', textContent: '📨 Send Ticket Embed', style: 'margin-top:8px;width:100%', onclick: () => act(async () => {
+      if (!ch.value) throw new Error('Please select a channel.');
+      if (!btns.filter((b) => b.label).length) throw new Error('Add at least one button.');
+      await api(`/guild/${currentGuild}/ticket`, 'POST', { channelId: ch.value, buttons: btns, ...f.get() });
+    }, '✅ Ticket embed sent!') }),
+  ];
+}
+
+// ── Reaction role custom embed form (image on top → spacer → text) ──
+function rrEmbedForm(defaults = {}) {
+  // Color
+  const color = el('input', { type: 'color', value: defaults.color || '#EB459E', title: 'Embed color' });
+  color.style.cssText = 'width:48px;height:36px;padding:2px;border-radius:8px;cursor:pointer;border:1px solid var(--line)';
+  const colorLabel = el('label', { style: 'display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)' }, color, '  Embed Color');
+
+  // Top text (description)
+  const descTop = el('textarea', { placeholder: 'Text at the top… (supports markdown)', maxLength: 4000 });
+  descTop.value = defaults.descTop || defaults.description || '';
+  descTop.style.minHeight = '70px';
+
+  // Image
+  const imageInput = el('input', { placeholder: '🖼️ Image URL (appears below top text)…', value: defaults.image || '' });
+
+  // Bottom text (goes into an embed field so it renders below the image)
+  const descBottom = el('textarea', { placeholder: 'Text below the image… (optional, supports markdown)', maxLength: 1024 });
+  descBottom.value = defaults.descBottom || '';
+  descBottom.style.minHeight = '60px';
+
+  // Footer
+  const footer = el('input', { placeholder: 'Footer text (optional)…', value: defaults.footer || '', maxLength: 2048 });
+
+  // ── Live Discord-accurate preview ──
+  // Layout: color bar | top text
+  //                   | [image]
+  //                   | bottom text
+  //                   | footer
+  //         [btn] [btn]
+  const previewWrap = el('div', {
+    style: 'margin-top:4px;border-radius:8px;overflow:hidden;background:#313338;border:1px solid rgba(255,255,255,.08)',
+  });
+  const embedCard  = el('div', { style: 'display:flex' });
+  const colorBar   = el('div', { style: 'width:4px;flex-shrink:0;background:#EB459E;border-radius:4px 0 0 4px' });
+  const embedInner = el('div', { style: 'flex:1;padding:8px 10px;overflow:hidden' });
+
+  const previewDescTop    = el('div', { style: 'font-size:13px;color:#dcddde;white-space:pre-wrap;word-break:break-word;margin-bottom:8px' });
+  const previewImg        = el('img', { style: 'width:100%;border-radius:4px;display:none;margin-bottom:8px' });
+  previewImg.onerror      = () => { previewImg.style.display = 'none'; };
+  const previewDescBottom = el('div', { style: 'font-size:13px;color:#dcddde;white-space:pre-wrap;word-break:break-word;margin-bottom:6px;display:none' });
+  const previewFooterEl   = el('div', { style: 'font-size:11px;color:#72767d;border-top:1px solid rgba(255,255,255,.06);padding-top:5px;margin-top:2px;display:none' });
+
+  embedInner.append(previewDescTop, previewImg, previewDescBottom, previewFooterEl);
+  embedCard.append(colorBar, embedInner);
+
+  const previewBtns = el('div', { style: 'padding:4px 8px 8px;display:flex;gap:6px;flex-wrap:wrap' });
+  const mockBtn = (label) => el('div', {
+    style: 'background:#4f545c;border-radius:4px;padding:5px 14px;font-size:13px;color:#fff;font-weight:500',
+    textContent: label,
+  });
+  previewBtns.append(mockBtn('Role 1'), mockBtn('Role 2'));
+  previewWrap.append(embedCard, previewBtns);
+
+  const updatePreview = () => {
+    colorBar.style.background = color.value;
+
+    const topVal = descTop.value.trim();
+    previewDescTop.innerHTML = topVal
+      ? topVal.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')
+      : '<span style="opacity:.35;font-style:italic">Text at the top…</span>';
+
+    const imgVal = imageInput.value.trim();
+    previewImg.src = imgVal;
+    previewImg.style.display = imgVal ? 'block' : 'none';
+
+    const botVal = descBottom.value.trim();
+    previewDescBottom.innerHTML = botVal
+      ? botVal.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')
+      : '';
+    previewDescBottom.style.display = botVal ? 'block' : 'none';
+
+    const ftVal = footer.value.trim();
+    previewFooterEl.textContent = ftVal;
+    previewFooterEl.style.display = ftVal ? 'block' : 'none';
+  };
+
+  [color, descTop, imageInput, descBottom, footer].forEach((e) => { e.oninput = updatePreview; e.onchange = updatePreview; });
+  updatePreview();
+
+  return {
+    nodes: [
+      colorLabel,
+      el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:10px;margin-bottom:3px' }, 'Text — top'),
+      descTop,
+      el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:10px;margin-bottom:3px' }, '🖼️ Image URL'),
+      imageInput,
+      el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:10px;margin-bottom:3px' }, 'Text — below image (optional)'),
+      descBottom,
+      el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:10px;margin-bottom:3px' }, 'Footer (optional)'),
+      footer,
+      el('p', { style: 'font-size:11px;color:var(--muted);margin:10px 0 4px' }, '👆 Discord preview:'),
+      previewWrap,
+    ],
+    get: () => ({
+      color:       color.value,
+      title:       '',
+      description: descTop.value,
+      descBottom:  descBottom.value,
+      footer:      footer.value,
+      image:       imageInput.value.trim(),
+      thumbnail:   '',
+      bannerImage: '',
+    }),
+  };
+}
+
+// ── 5. Reaction Role ──
+function viewReactionRole() {
+  const wrapper = el('div', { className: 'panel' });
+
+  const render = () => {
+    wrapper.replaceChildren();
+
+    // ── Existing embeds list ──
+    const existing = gdata.settings.reactionroles || [];
+    if (existing.length) {
+      wrapper.append(el('h3', { textContent: 'Active Reaction Role Embeds', style: 'margin-bottom:6px' }));
+      const listBox = el('div', { className: 'list' });
+      existing.forEach((entry) => {
+        const chObj = gdata.channels.find((c) => c.id === entry.channelId);
+        const roleNames = (entry.buttons || []).map((b) => {
+          const r = (gdata.roles || []).find((r) => r.id === b.roleId);
+          return (r ? '@' + r.name : b.roleId) + (b.label ? ` (${b.label})` : '');
+        }).join(', ');
+        const info = el('div', { style: 'flex:1;min-width:0' },
+          el('div', { style: 'font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', textContent: entry.title || 'Reaction Roles' }),
+          el('div', { className: 'muted', style: 'font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap',
+            textContent: `#${chObj ? chObj.name : entry.channelId} · ${(entry.buttons||[]).length} role(s): ${roleNames}` })
+        );
+
+        // ── Inline edit form (hidden by default) ──
+        const editSection = el('div', { style: 'display:none;padding:12px;border-top:1px solid var(--line);background:rgba(255,255,255,.03)' });
+
+        const buildEditForm = () => {
+          editSection.replaceChildren();
+          const eCh   = channelSelect(entry.channelId || '');
+          const eF    = rrEmbedForm({ color: entry.color || '#EB459E', image: entry.image || '', description: entry.description, descBottom: entry.descBottom || '', footer: entry.footer });
+          const eBtns = (entry.buttons || []).map((b) => ({ ...b }));
+          const eBtnWrap = el('div', { className: 'panel' });
+
+          const eStyleSelect = (val) => makeCustomSelect(STYLE_OPTIONS.map(([v,t])=>({value:v,label:t})), val || 'secondary', { flex: '0 0 130px' });
+
+          const drawEBtns = () => {
+            eBtnWrap.replaceChildren();
+            eBtns.forEach((b, i) => eBtnWrap.append(el('div', { className: 'row', style: 'gap:6px;flex-wrap:wrap' },
+              el('input', { value: b.label, placeholder: 'Button label…', maxLength: 80, style: 'flex:1;min-width:120px', oninput: (e) => (b.label = e.target.value) }),
+              (() => { const rs = roleSelect(b.roleId); rs.style.flex = '1'; rs.style.minWidth = '130px'; rs.onchange = (e) => (b.roleId = e.target.value); return rs; })(),
+              (() => { const ss = eStyleSelect(b.style); ss.onchange = (e) => (b.style = e.target.value); return ss; })(),
+              el('button', { textContent: '✕', style: 'flex:0 0 auto', onclick: () => { eBtns.splice(i, 1); drawEBtns(); } })
+            )));
+            if (!eBtns.length) eBtnWrap.append(el('p', { className: 'muted', textContent: 'No role buttons. Add one.' }));
+          };
+          drawEBtns();
+
+          const saveEditBtn = el('button', { className: 'primary', textContent: '💾 Save Changes', style: 'margin-top:8px;width:100%',
+            onclick: () => act(async () => {
+              if (!eCh.value) throw new Error('Please select a channel.');
+              const valid = eBtns.filter((b) => b.label && b.roleId);
+              if (!valid.length) throw new Error('Add at least one role button.');
+              await api(`/guild/${currentGuild}/reactionrole/${entry.embedId}`, 'PUT', { channelId: eCh.value, buttons: valid, ...eF.get() });
+              gdata = await api('/guild/' + currentGuild);
+              render();
+            }, '✅ Reaction role updated!')
+          });
+
+          const cancelEditBtn = el('button', { textContent: '✕ Cancel', style: 'width:100%;margin-top:6px',
+            onclick: () => { editSection.style.display = 'none'; }
+          });
+
+          editSection.append(
+            el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-bottom:4px' }, 'Channel'), eCh,
+            ...eF.nodes,
+            el('h3', { textContent: 'Role Buttons', style: 'margin-top:14px' }),
+            eBtnWrap,
+            el('button', { textContent: '+ Add Role Button', style: 'margin-top:6px', onclick: () => { eBtns.push({ label: '', roleId: '', style: 'secondary' }); drawEBtns(); } }),
+            saveEditBtn,
+            cancelEditBtn,
+          );
+        };
+
+        const editBtn = el('button', { textContent: '✏️ Edit', style: 'flex:0 0 auto;font-size:12px',
+          onclick: () => {
+            const isOpen = editSection.style.display !== 'none';
+            if (isOpen) {
+              editSection.style.display = 'none';
+            } else {
+              buildEditForm();
+              editSection.style.display = 'block';
+            }
+          }
+        });
+
+        const delBtn = el('button', { className: 'danger', textContent: '🗑 Remove', style: 'flex:0 0 auto;font-size:12px',
+          onclick: () => {
+            if (!confirm(`Remove "${entry.title || 'this embed'}" from the list?\n(The Discord message will NOT be deleted.)`)) return;
+            act(async () => {
+              await api(`/guild/${currentGuild}/reactionrole/${entry.embedId}`, 'DELETE');
+              gdata = await api('/guild/' + currentGuild);
+              render();
+            }, 'Entry removed.');
+          }
+        });
+
+        const itemRow = el('div', { className: 'item', style: 'gap:10px' }, info, editBtn, delBtn);
+        const entryWrap = el('div');
+        entryWrap.append(itemRow, editSection);
+        listBox.append(entryWrap);
+      });
+      wrapper.append(listBox);
+      wrapper.append(el('hr', { style: 'border:0;border-top:1px solid var(--line);margin:16px 0' }));
+    }
+
+    // ── Create new embed ──
+    wrapper.append(el('h3', { textContent: existing.length ? 'Create Another Reaction Role Embed' : 'Create Reaction Role Embed', style: 'margin-bottom:6px' }));
+
+    const ch   = channelSelect('');
+    const f    = rrEmbedForm({ color: '#EB459E', title: '🎭 Reaction Roles', description: 'Click a button to get or remove a role.' });
+    const btns = [];
+    const btnWrap = el('div', { className: 'panel' });
+
+    const styleSelect = (val) => makeCustomSelect(STYLE_OPTIONS.map(([v,t])=>({value:v,label:t})), val || 'secondary', { flex: '0 0 130px' });
+
+    const drawBtns = () => {
+      btnWrap.replaceChildren();
+      btns.forEach((b, i) => btnWrap.append(el('div', { className: 'row', style: 'gap:6px;flex-wrap:wrap' },
+        el('input', { value: b.label, placeholder: 'Button label…', maxLength: 80, style: 'flex:1;min-width:120px', oninput: (e) => (b.label = e.target.value) }),
+        (() => { const rs = roleSelect(b.roleId); rs.style.flex = '1'; rs.style.minWidth = '130px'; rs.onchange = (e) => (b.roleId = e.target.value); return rs; })(),
+        (() => { const ss = styleSelect(b.style); ss.onchange = (e) => (b.style = e.target.value); return ss; })(),
+        el('button', { textContent: '✕', style: 'flex:0 0 auto', onclick: () => { btns.splice(i, 1); drawBtns(); } })
+      )));
+      if (!btns.length) btnWrap.append(el('p', { className: 'muted', textContent: 'No role buttons. Add one.' }));
+    };
+    drawBtns();
+
+    const sendBtn = el('button', { className: 'primary', textContent: '📨 Send Reaction Role Embed', style: 'margin-top:8px;width:100%',
+      onclick: () => act(async () => {
+        if (!ch.value) throw new Error('Please select a channel.');
+        const valid = btns.filter((b) => b.label && b.roleId);
+        if (!valid.length) throw new Error('Add at least one role button.');
+        await api(`/guild/${currentGuild}/reactionrole`, 'POST', { channelId: ch.value, buttons: valid, ...f.get() });
+        gdata = await api('/guild/' + currentGuild);
+        render();
+      }, '✅ Reaction role embed sent!')
+    });
+
+    wrapper.append(
+      el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Channel'), ch,
+      ...f.nodes,
+      el('h3', { textContent: 'Role Buttons', style: 'margin-top:14px' }),
+      btnWrap,
+      el('button', { textContent: '+ Add Role Button', onclick: () => { btns.push({ label: '', roleId: '', style: 'secondary' }); drawBtns(); } }),
+      sendBtn
+    );
+  };
+
+  render();
+  return [wrapper];
+}
+
+// ── 6. Events ──
+function viewEvents() {
+  const ch    = channelSelect('');
+  const when  = el('input', { placeholder: '🕒 When? (e.g. Dec 25, 2024 8PM)' });
+  const ename = el('input', { placeholder: '📌 Event name…', maxLength: 256 });
+  const f     = embedForm({ color: '#FEE75C', title: '📅 Server Event', description: 'Join us for an epic event!' });
+  return [
+    el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Channel'), ch,
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:8px' }, 'Event Name'), ename,
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:8px' }, 'Date & Time'), when,
+    ...f.nodes,
+    el('button', { className: 'primary', textContent: '📨 Announce Event', style: 'width:100%', onclick: () => act(async () => {
+      if (!ch.value) throw new Error('Please select a channel.');
+      await api(`/guild/${currentGuild}/event`, 'POST', { channelId: ch.value, eventName: ename.value, when: when.value, ...f.get() });
+    }, '✅ Event announced!') }),
+  ];
+}
+
+// ── 7. Giveaway ──
+function viewGiveaway() {
+  const savedCmdCfg = (gdata.settings && gdata.settings.giveawayCommand) || {};
+
+  // ── Command Settings card ──
+  const cmdCh = channelSelect(savedCmdCfg.channelId || '');
+  const cmdSaveBtn = el('button', {
+    className: 'primary', textContent: '💾 Save Command Settings', style: 'width:100%;margin-top:8px',
+    onclick: () => act(async () => {
+      if (!cmdCh.value) throw new Error('Please select a default channel.');
+      await api(`/guild/${currentGuild}/giveaway-command`, 'POST', { channelId: cmdCh.value });
+      gdata = await api('/guild/' + currentGuild);
+      toast('✅ /giveaway command settings saved!');
+    }),
+  });
+
+  const cmdCard = el('div', {
+    style: 'background:rgba(241,196,15,.07);border:1px solid rgba(241,196,15,.25);border-radius:12px;padding:14px 16px;margin-bottom:16px',
+  },
+    el('div', { style: 'display:flex;align-items:center;gap:8px;margin-bottom:10px' },
+      el('span', { style: 'font-size:18px' }, '⚙️'),
+      el('span', { style: 'font-weight:700;font-size:14px;color:var(--ink)' }, '/giveaway Command Settings'),
+    ),
+    el('p', { style: 'font-size:12px;color:var(--muted);margin:0 0 10px' },
+      'Members can type /giveaway in Discord to start a giveaway. Set the default channel it posts to below.'),
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-bottom:4px' }, 'Default Channel'),
+    cmdCh,
+    el('div', { style: 'margin-top:8px;font-size:12px;color:var(--muted)' },
+      savedCmdCfg.channelId
+        ? `✅ Currently posting to: <#${savedCmdCfg.channelId}>`
+        : '⚠️ No channel saved yet — users must run /giveaway from the channel they want to post in.',
+    ),
+    cmdSaveBtn,
+  );
+
+  // ── Manual start form ──
+  const ch       = channelSelect('');
+  const prize    = el('input', { placeholder: '🎁 Prize (e.g. Nitro, $10 GC)…', maxLength: 256 });
+  const duration = el('input', { type: 'number', value: '60', min: '1', max: '43200', placeholder: 'Duration (minutes)' });
+  const f        = embedForm({ color: '#F1C40F', title: '🎉 GIVEAWAY 🎉', description: 'Click the button to enter the giveaway!' });
+
+  return [
+    cmdCard,
+    el('h3', { style: 'margin:0 0 10px' }, '🎉 Start a Giveaway Manually'),
+    el('label', { style: 'font-size:13px;color:var(--muted)' }, 'Channel'), ch,
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:8px' }, 'Prize'), prize,
+    el('label', { style: 'font-size:13px;color:var(--muted);display:block;margin-top:8px' }, 'Duration (minutes)'), duration,
+    ...f.nodes,
+    el('button', { className: 'primary', textContent: '🎉 Start Giveaway', style: 'width:100%', onclick: () => act(async () => {
+      if (!ch.value)    throw new Error('Please select a channel.');
+      if (!prize.value) throw new Error('Please enter a prize.');
+      await api(`/guild/${currentGuild}/giveaway`, 'POST', { channelId: ch.value, prize: prize.value, duration: duration.value, ...f.get() });
+      prize.value = '';
+      gdata = await api('/guild/' + currentGuild);
+    }, '🎉 Giveaway started!') }),
+  ];
+}
+
+async function boot() {
+  try { await refresh(); } catch { return showLogin(); }
+  $('#loginScreen').classList.add('hidden'); $('#app').classList.remove('hidden');
+}
+boot();
+setInterval(() => { if (!$('#app').classList.contains('hidden')) refresh().catch(() => {}); }, 15000);
+
+</script>
+</body>
+</html>
